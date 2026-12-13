@@ -1,0 +1,38 @@
+-- ===============================================
+-- Demo - tempdb : table locale (#) vs globale (##)
+-- ===============================================
+
+-- 1. Creer une table temporaire locale
+CREATE TABLE #TableLocale (id INT, valeur VARCHAR(50));
+INSERT INTO #TableLocale VALUES (1, 'test local');
+GO
+
+-- 2. Creer une table temporaire globale
+CREATE TABLE ##TableGlobale (id INT, valeur VARCHAR(50));
+INSERT INTO ##TableGlobale VALUES (1, 'test global');
+GO
+
+-- 3. Verifier leur existence reelle dans tempdb
+SELECT name FROM tempdb.sys.tables WHERE name LIKE '#%';
+GO
+
+-- 4. Cote graphique (Object Explorer) :
+-- Databases > System Databases > tempdb > Temporary Tables > clic droit > Refresh
+--   -> #TableLocale et ##TableGlobale apparaissent avec un suffixe genere automatiquement
+-- Databases > System Databases > tempdb > Tables (dossier classique) > Refresh
+--   -> rien n'apparait ici : les tables temporaires ne sont jamais dans ce dossier
+
+-- 5. Demontrer la difference de portee
+-- Ouvrir une NOUVELLE fenetre de requete (nouvelle session) et executer :
+SELECT * FROM ##TableGlobale; -- reussit : visible par toutes les sessions
+SELECT * FROM #TableLocale;   -- echoue : Invalid object name, invisible hors de la session d'origine
+
+-- 6. Nettoyage
+DROP TABLE #TableLocale;
+DROP TABLE ##TableGlobale;
+GO
+
+-- Message pedagogique :
+-- #table est privee a la session qui l'a creee (supprimee a sa deconnexion)
+-- ##table est visible par tout le monde tant qu'une session la garde ouverte
+-- -> risque de collision ou de fuite de donnees entre sessions si mal utilisee

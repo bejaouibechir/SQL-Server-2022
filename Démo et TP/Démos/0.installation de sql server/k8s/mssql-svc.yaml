@@ -1,0 +1,50 @@
+# Service Headless associé au StatefulSet
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql
+spec:
+  clusterIP: None
+  selector:
+    app: mssql
+  ports:
+    - port: 1433
+      targetPort: 1433
+
+---
+
+# Service NodePort pour le premier pod
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql-0-service
+spec:
+  type: NodePort
+
+  # Sélectionner uniquement le pod mssql-0
+  selector:
+    statefulset.kubernetes.io/pod-name: mssql-0
+
+  ports:
+    - port: 1433
+      targetPort: 1433
+      nodePort: 30330
+
+---
+
+# Service NodePort pour le deuxième pod
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql-1-service
+spec:
+  type: NodePort
+
+  # Sélectionner uniquement le pod mssql-1
+  selector:
+    statefulset.kubernetes.io/pod-name: mssql-1
+
+  ports:
+    - port: 1433
+      targetPort: 1433
+      nodePort: 30331

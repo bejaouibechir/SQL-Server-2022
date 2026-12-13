@@ -1,0 +1,37 @@
+-- ===============================================
+-- Démo - Utilité de la base model
+-- Objectif : montrer que tout objet ajouté dans model
+-- est automatiquement présent dans toute nouvelle base créée
+-- ===============================================
+
+-- 1. Ajouter un rôle de sécurité standard dans model
+USE model;
+GO
+CREATE ROLE db_lecteur_audit AUTHORIZATION dbo;
+GO
+GRANT VIEW DEFINITION TO db_lecteur_audit;
+GO
+
+-- 2. Créer une nouvelle base (après coup, sans rien faire de spécial)
+USE master;
+CREATE DATABASE DemoModel;
+GO
+
+-- 3. Vérifier : le rôle existe déjà dans la nouvelle base
+USE DemoModel;
+GO
+SELECT name, type_desc
+FROM sys.database_principals
+WHERE name = 'db_lecteur_audit';
+-- attendu : le rôle apparaît, alors qu'il n'a jamais été créé explicitement ici
+
+-- 4. Nettoyage
+USE master;
+GO
+ALTER DATABASE DemoModel SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+DROP DATABASE DemoModel;
+GO
+USE model;
+GO
+DROP ROLE db_lecteur_audit;
+GO

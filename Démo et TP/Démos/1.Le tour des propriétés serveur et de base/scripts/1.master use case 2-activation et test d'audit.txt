@@ -1,0 +1,38 @@
+-- ===============================================
+-- Démo - Audit serveur (sécurité SQL Server 2022)
+-- Pré-requis : créer le dossier D:\Demo\Audit avant exécution
+-- ===============================================
+
+-- 1. Créer l'audit serveur
+USE master;
+GO
+CREATE SERVER AUDIT Audit_Demo
+    TO FILE (FILEPATH = 'D:\Demo\Audit\')
+    WITH (ON_FAILURE = CONTINUE);
+GO
+ALTER SERVER AUDIT Audit_Demo WITH (STATE = ON);
+GO
+
+-- 2. Créer la spécification - échecs de connexion
+CREATE SERVER AUDIT SPECIFICATION AuditSpec_Demo
+    FOR SERVER AUDIT Audit_Demo
+    ADD (FAILED_LOGIN_GROUP);
+GO
+ALTER SERVER AUDIT SPECIFICATION AuditSpec_Demo WITH (STATE = ON);
+GO
+
+-- 3. Provoquer un échec de connexion
+-- Ouvrir une nouvelle connexion SSMS avec un login existant
+-- mais un mauvais mot de passe
+
+-- 4. Consulter l'audit
+SELECT event_time, server_principal_name, action_id, succeeded
+FROM sys.fn_get_audit_file ('D:\Demo\Audit\*.sqlaudit', DEFAULT, DEFAULT)
+ORDER BY event_time DESC;
+
+-- 5. Nettoyage
+ALTER SERVER AUDIT SPECIFICATION AuditSpec_Demo WITH (STATE = OFF);
+DROP SERVER AUDIT SPECIFICATION AuditSpec_Demo;
+ALTER SERVER AUDIT Audit_Demo WITH (STATE = OFF);
+DROP SERVER AUDIT Audit_Demo;
+-- + supprimer manuellement les fichiers .sqlaudit dans D:\Demo\Audit

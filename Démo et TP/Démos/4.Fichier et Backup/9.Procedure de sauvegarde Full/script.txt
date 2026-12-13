@@ -1,0 +1,21 @@
+Script pour un Backup Full
+
+BACKUP DATABASE MaBase
+DISK = 'C:\Backups\TestDB_Full.bak'
+WITH INIT;
+
+Repétez ces étapes pour créer deux autres jobs pour le cas de differential et de transaction logs
+
+
+ Job pour la Sauvegarde Differential
+
+BACKUP DATABASE TestDB
+TO DISK = 'C:\Backups\TestDB_Diff.bak'
+WITH DIFFERENTIAL, INIT;
+
+
+ Job pour la Sauvegarde Transaction Log
+
+BACKUP LOG TestDB
+TO DISK = 'C:\Backups\TestDB_Log.trn'
+WITH INIT;

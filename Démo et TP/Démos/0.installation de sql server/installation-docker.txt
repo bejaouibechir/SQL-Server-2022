@@ -1,0 +1,10 @@
+docker run -d `
+  --name sqlserver2022 `
+  --hostname sqlserver2022 `
+  --platform linux/amd64 `
+  -e "ACCEPT_EULA=Y" `
+  -e "MSSQL_PID=Developer" `
+  -e "MSSQL_SA_PASSWORD=SqlServer2022@Admin" `
+  -p 1444:1433 `
+  -v sqlserver2022_data:/var/opt/mssql `
+  mcr.microsoft.com/mssql/server:2022-CU23-ubuntu-22.04

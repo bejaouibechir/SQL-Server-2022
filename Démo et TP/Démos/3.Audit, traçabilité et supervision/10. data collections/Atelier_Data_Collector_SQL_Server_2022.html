@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Atelier Data Collector SQL Server 2022</title>
+<style>
+  @page { size: A4; margin: 16mm 17mm 17mm 17mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; color: #222; font-size: 10.4pt; line-height: 1.42; margin: 0; }
+  h1 { font-size: 21pt; line-height: 1.15; margin: 0 0 20pt; color: #1f2937; page-break-after: avoid; }
+  h2 { display: block; clear: both; width: 100%; font-size: 15.5pt; margin: 18pt 0 8pt; color: #1f2937; page-break-after: auto; break-after: auto; }
+  h3 { display: block; clear: both; width: 100%; font-size: 12.5pt; margin: 13pt 0 5pt; color: #264f78; page-break-after: auto; break-after: auto; }
+  p { margin: 0 0 8pt; }
+  ul, ol { display: block; clear: both; margin: 4pt 0 10pt 20pt; padding-left: 10pt; }
+  li { margin: 2.5pt 0; }
+  table { border-collapse: collapse; width: 100%; margin: 9pt 0 13pt; page-break-inside: avoid; }
+  th, td { border: 0.6pt solid #c9ced6; padding: 6pt 7pt; text-align: left; vertical-align: top; }
+  th { background: #dce6f1; color: #1f2937; font-weight: 700; }
+  tr:nth-child(even) td { background: #f7f9fb; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1f3f5; padding: 1pt 3pt; border-radius: 2pt; }
+  pre { font-family: Consolas, monospace; font-size: 9.2pt; line-height: 1.35; color: #17202a; background: #f4f6f8; border-left: 4pt solid #2f75b5; padding: 9pt 11pt; margin: 8pt 0 12pt; white-space: pre-wrap; page-break-inside: avoid; }
+  blockquote { margin: 10pt 0 12pt; padding: 8pt 11pt; background: #fff4ce; border-left: 4pt solid #d6a100; }
+  figure { margin: 10pt auto 16pt; text-align: center; page-break-inside: avoid; break-inside: avoid-page; }
+  figure img { display: block; width: auto; max-width: 100%; max-height: 150mm; margin: 0 auto; border: 0.6pt solid #d6dbe2; }
+  figcaption { margin-top: 5pt; color: #4b5563; font-size: 8.8pt; font-style: italic; }
+  figure.pagebreakafter { break-after: page; page-break-after: always; }
+  a { color: #1f5f99; text-decoration: none; }
+  strong { color: #111827; }
+  h2.pagebreak { break-before: page; page-break-before: always; margin-top: 0; }
+</style></head><body>
+<h1>Atelier - Configurer et exploiter Data Collector dans SQL Server 2022</h1>
+<h2>Fiche de l'atelier</h2>
+<table><thead><tr><th>Élément</th><th>Description</th></tr></thead><tbody>
+<tr><td>Durée indicative</td><td>45 à 60 minutes</td></tr>
+<tr><td>Niveau</td><td>Intermédiaire</td></tr>
+<tr><td>Instance SQL Server</td><td><code>DESKTOP-463V422\FIRST</code></td></tr>
+<tr><td>Nom affiché dans SSMS</td><td><code>ServeurFormation</code></td></tr>
+<tr><td>Base à créer</td><td><code>MDW_DataCollector</code></td></tr>
+<tr><td>Outils</td><td>SQL Server 2022, SQL Server Agent et SSMS</td></tr>
+</tbody></table>
+<h2>Positionnement</h2>
+<p>Data Collector conserve un historique de l'activité d'une instance SQL Server dans une base appelée <strong>Management Data Warehouse</strong>, ou MDW. Il complète Query Store et Extended Events en fournissant une vue historique de l'activité du serveur, des requêtes et de l'espace disque.</p>
+<h2>Objectifs</h2>
+<p>À la fin de l'atelier, vous saurez :</p>
+<ul>
+<li>créer et configurer un Management Data Warehouse ;</li>
+<li>activer les jeux de collecte système ;</li>
+<li>lancer une collecte et contrôler son chargement ;</li>
+<li>consulter les trois rapports principaux ;</li>
+<li>utiliser les journaux pour diagnostiquer une collecte vide.</li>
+</ul>
+<h2>Point d'attention avant de commencer</h2>
+<p>Dans SSMS, <code>ServeurFormation</code> est un nom d'affichage. Pour la configuration interne du MDW, utilisez le vrai nom de l'instance :</p>
+<pre>DESKTOP-463V422\FIRST</pre>
+<p>Pour ce lab local, cochez <strong>Trust server certificate</strong> lors de la connexion SSMS si le certificat SQL Server n'est pas approuvé. En production, utilisez un certificat délivré par une autorité approuvée.</p>
+<h2 class="pagebreak">Étape 1 - Démarrer SQL Server Agent</h2>
+<ol>
+<li>Connectez-vous à <code>DESKTOP-463V422\FIRST</code> avec l'authentification Windows.</li>
+<li>Dans l'Explorateur d'objets, repérez <strong>SQL Server Agent</strong>.</li>
+<li>Si le service est arrêté, cliquez avec le bouton droit puis sélectionnez <strong>Start</strong>.</li>
+<li>Actualisez l'Explorateur d'objets.</li>
+</ol>
+<blockquote>Data Collector utilise des travaux SQL Server Agent. La collecte ne fonctionne pas si ce service reste arrêté.</blockquote>
+<figure><img src="assets/01_sql_agent.png" alt="Démarrage de SQL Server Agent"><figcaption>Démarrage de SQL Server Agent</figcaption></figure>
+<h2>Étape 2 - Ouvrir l'assistant du Management Data Warehouse</h2>
+<ol>
+<li>Développez <strong>Management</strong>.</li>
+<li>Cliquez avec le bouton droit sur <strong>Data Collection</strong>.</li>
+<li>Sélectionnez <strong>Tasks &gt; Configure Management Data Warehouse</strong>.</li>
+<li>Dans la page d'accueil, cliquez sur <strong>Next</strong>.</li>
+</ol>
+<figure><img src="assets/02_menu_configurer_mdw.png" alt="Accès à l'assistant du Management Data Warehouse"><figcaption>Accès à l'assistant du Management Data Warehouse</figcaption></figure>
+<h2>Étape 3 - Créer la base MDW</h2>
+<ol>
+<li>Sélectionnez l'instance qui hébergera le MDW.</li>
+<li>Cliquez sur <strong>New</strong> et créez la base <code>MDW_DataCollector</code>.</li>
+<li>Conservez les valeurs de stockage proposées pour le lab.</li>
+<li>Sélectionnez ensuite <code>MDW_DataCollector</code> dans la liste.</li>
+</ol>
+<figure><img src="assets/03_selection_base_mdw.png" alt="Sélection de la base MDW_DataCollector"><figcaption>Sélection de la base MDW_DataCollector</figcaption></figure>
+<h2>Étape 4 - Associer les comptes aux rôles MDW</h2>
+<p>Configurez les associations suivantes :</p>
+<table><thead><tr><th>Login</th><th>Rôle MDW</th></tr></thead><tbody>
+<tr><td><code>DESKTOP-463V422\director</code></td><td><code>mdw_admin</code></td></tr>
+<tr><td><code>NT SERVICE\SQLAgent$FIRST</code></td><td><code>mdw_writer</code></td></tr>
+</tbody></table>
+<p><code>mdw_admin</code> dispose aussi des droits de lecture et d'écriture. Le compte SQL Server Agent reçoit seulement <code>mdw_writer</code>, car il charge les données dans le MDW.</p>
+<p>Si le compte administrateur du poste porte un autre nom, attribuez <code>mdw_admin</code> au compte Windows utilisé par le formateur.</p>
+<figure><img src="assets/04_recapitulatif_roles_mdw.png" alt="Récapitulatif des comptes et des rôles MDW"><figcaption>Récapitulatif des comptes et des rôles MDW</figcaption></figure>
+<ol>
+<li>Vérifiez le récapitulatif.</li>
+<li>Cliquez sur <strong>Finish</strong>.</li>
+<li>Contrôlez que les trois actions se terminent avec le statut <strong>Success</strong>.</li>
+</ol>
+<figure><img src="assets/05_creation_mdw_succes.png" alt="Création réussie du Management Data Warehouse"><figcaption>Création réussie du Management Data Warehouse</figcaption></figure>
+<h2>Étape 5 - Configurer les jeux de collecte</h2>
+<ol>
+<li>Cliquez de nouveau avec le bouton droit sur <strong>Data Collection</strong>.</li>
+<li>Sélectionnez <strong>Tasks &gt; Configure Data Collection</strong>.</li>
+<li>Utilisez le serveur <code>DESKTOP-463V422\FIRST</code> et la base <code>MDW_DataCollector</code>.</li>
+<li>Laissez <strong>Cache directory</strong> vide. SQL Server utilisera le répertoire temporaire du processus de collecte.</li>
+<li>Cochez <strong>System Data Collection Sets</strong>.</li>
+<li>Ne cochez pas le proxy : le MDW se trouve sur la même instance.</li>
+</ol>
+<p>Terminez ensuite l'assistant et vérifiez que les trois actions indiquent <strong>Success</strong>.</p>
+<figure><img src="assets/07_activation_collecte_succes.png" alt="Activation réussie de Data Collector"><figcaption>Activation réussie de Data Collector</figcaption></figure>
+<h2>Étape 6 - Vérifier les jeux installés</h2>
+<p>Actualisez puis développez :</p>
+<pre>Management
+  Data Collection
+    System Data Collection Sets</pre>
+<p>Les trois jeux utilisés dans cet atelier sont :</p>
+<ul>
+<li><strong>Disk Usage</strong> ;</li>
+<li><strong>Query Statistics</strong> ;</li>
+<li><strong>Server Activity</strong>.</li>
+</ul>
+<p><code>Utility Information</code> peut apparaître sur l'instance. Il ne fait pas partie du périmètre de cet atelier.</p>
+<figure><img src="assets/08_jeux_collecte_visibles.png" alt="Jeux de collecte disponibles"><figcaption>Jeux de collecte disponibles</figcaption></figure>
+<h2>Étape 7 - Produire une activité et charger les données</h2>
+<ol>
+<li>Dans <code>AdventureWorks2022</code>, cliquez avec le bouton droit sur une table contenant des données, par exemple <code>Sales.SalesOrderDetail</code>.</li>
+<li>Sélectionnez <strong>Select Top 1000 Rows</strong> et exécutez plusieurs fois la requête générée par SSMS.</li>
+<li>Cliquez avec le bouton droit sur <strong>Query Statistics</strong>.</li>
+<li>Sélectionnez <strong>Collect and Upload Now</strong>.</li>
+<li>Ouvrez <strong>View Logs</strong> pour contrôler le chargement.</li>
+</ol>
+<h3>Diagnostic rencontré pendant le lab</h3>
+<p>Un chargement peut échouer avec <strong>Failed to connect to the management data warehouse server</strong> si le nom convivial <code>ServeurFormation</code> a été enregistré dans les propriétés.</p>
+<figure><img src="assets/09_erreur_connexion_mdw.png" alt="Échec de connexion au MDW avec le nom convivial"><figcaption>Échec de connexion au MDW avec le nom convivial</figcaption></figure>
+<p>Pour corriger l'erreur :</p>
+<ol>
+<li>ouvrez <strong>Data Collection &gt; Properties</strong> ;</li>
+<li>remplacez le serveur par <code>DESKTOP-463V422\FIRST</code> ;</li>
+<li>conservez la base <code>MDW_DataCollector</code> ;</li>
+<li>enregistrez sans utiliser le bouton <strong>Test Connection</strong> si celui-ci refuse le certificat local ;</li>
+<li>relancez <strong>Collect and Upload Now</strong>.</li>
+</ol>
+<p>Le journal doit ensuite afficher <strong>Success</strong> pour les opérations d'upload.</p>
+<figure><img src="assets/10_upload_mdw_succes.png" alt="Chargement réussi après correction du nom de l'instance"><figcaption>Chargement réussi après correction du nom de l'instance</figcaption></figure>
+<h2>Étape 8 - Consulter Query Statistics History</h2>
+<p>Ouvrez :</p>
+<pre>Data Collection
+  Reports
+    Management Data Warehouse
+      Query Statistics History</pre>
+<p>Le rapport classe les requêtes selon le CPU, la durée et les entrées-sorties.</p>
+<figure><img src="assets/11_query_statistics_history.png" alt="Rapport Query Statistics History"><figcaption>Rapport Query Statistics History</figcaption></figure>
+<h3>Lecture rapide</h3>
+<p>Les requêtes affichées consomment très peu de ressources. La collecte fonctionne et aucun problème de performance important n'apparaît sur cette courte période.</p>
+<h2>Étape 9 - Consulter Server Activity History</h2>
+<ol>
+<li>Cliquez avec le bouton droit sur <strong>Server Activity</strong> puis sélectionnez <strong>Collect and Upload Now</strong>.</li>
+<li>Ouvrez <strong>Reports &gt; Management Data Warehouse &gt; Server Activity History</strong>.</li>
+</ol>
+<figure class="pagebreakafter"><img src="assets/12_server_activity_history.png" alt="Rapport Server Activity History"><figcaption>Rapport Server Activity History</figcaption></figure>
+<h3>Lecture rapide</h3>
+<p>Le rapport montre un pic ponctuel du processeur et des E/S. Le système consomme davantage de CPU que SQL Server et aucun ralentissement durable n'apparaît sur la période affichée.</p>
+<h2>Étape 10 - Consulter Disk Usage Summary</h2>
+<ol>
+<li>Cliquez avec le bouton droit sur <strong>Disk Usage</strong> puis sélectionnez <strong>Collect and Upload Now</strong>.</li>
+<li>Ouvrez <strong>Reports &gt; Management Data Warehouse &gt; Disk Usage Summary</strong>.</li>
+</ol>
+<figure><img src="assets/13_disk_usage_summary.png" alt="Rapport Disk Usage Summary"><figcaption>Rapport Disk Usage Summary</figcaption></figure>
+<h3>Lecture rapide</h3>
+<p>La taille des bases reste globalement stable. Le journal de <code>MDW_DataCollector</code> est passé de 10 à 30 Mo pendant les chargements ; sa croissance doit être surveillée lors d'une collecte prolongée.</p>
+<h2 class="pagebreak">Étape 11 - Examiner la planification et la conservation</h2>
+<ol>
+<li>Ouvrez les propriétés d'un jeu de collecte.</li>
+<li>Repérez le mode, la fréquence, la planification du chargement et la durée de conservation.</li>
+<li>Ne modifiez pas les valeurs sans consigne du formateur.</li>
+</ol>
+<p>Une fréquence courte produit davantage de détails, mais augmente le volume du MDW. Une conservation longue facilite l'analyse des tendances, mais exige plus d'espace disque.</p>
+<h2>Validation de l'atelier</h2>
+<table><thead><tr><th>Contrôle</th><th>Résultat attendu</th><th>Validé</th></tr></thead><tbody>
+<tr><td>SQL Server Agent</td><td>Service démarré</td><td>☐</td></tr>
+<tr><td>Management Data Warehouse</td><td>Base <code>MDW_DataCollector</code> visible</td><td>☐</td></tr>
+<tr><td>Jeux système</td><td>Disk Usage, Query Statistics et Server Activity visibles</td><td>☐</td></tr>
+<tr><td>Chargement</td><td>Lignes <strong>Success</strong> dans View Logs</td><td>☐</td></tr>
+<tr><td>Query Statistics</td><td>Requêtes visibles dans le rapport</td><td>☐</td></tr>
+<tr><td>Server Activity</td><td>Graphiques CPU, mémoire, E/S et attentes visibles</td><td>☐</td></tr>
+<tr><td>Disk Usage</td><td>Bases et tailles visibles</td><td>☐</td></tr>
+</tbody></table>
+<h2>Nettoyage</h2>
+<ol>
+<li>Rétablissez toute valeur de conservation modifiée.</li>
+<li>Arrêtez les jeux de collecte seulement si le formateur le demande.</li>
+<li>Ne supprimez pas <code>MDW_DataCollector</code> sans validation du formateur.</li>
+</ol>
+<h2>Points à retenir</h2>
+<ul>
+<li>SQL Server Agent exécute les collectes et les chargements.</li>
+<li>Le MDW centralise l'historique et alimente les rapports SSMS.</li>
+<li>Le vrai nom de l'instance doit être utilisé par le service SQL Server Agent.</li>
+<li>Les journaux permettent d'expliquer un rapport vide avant de modifier la configuration.</li>
+<li>Les trois rapports répondent à des questions différentes sur les requêtes, l'activité et la capacité.</li>
+</ul>
+<h2 class="pagebreak">Références</h2>
+<ul>
+<li>Microsoft Learn, <a href="https://learn.microsoft.com/en-us/sql/relational-databases/data-collection/data-collection">Data collection</a></li>
+<li>Microsoft Learn, <a href="https://learn.microsoft.com/en-us/sql/relational-databases/data-collection/configure-the-management-data-warehouse-sql-server-management-studio">Configure the management data warehouse</a></li>
+<li>Microsoft Learn, <a href="https://learn.microsoft.com/en-us/sql/relational-databases/data-collection/system-data-collection-set-reports">System data collection set reports</a></li>
+<li>Microsoft Learn, <a href="https://learn.microsoft.com/en-us/sql/relational-databases/data-collection/data-collector-security">Data collector security</a></li>
+</ul>
+</body></html>

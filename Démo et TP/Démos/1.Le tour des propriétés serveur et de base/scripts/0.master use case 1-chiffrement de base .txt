@@ -1,0 +1,91 @@
+/*
+TDE chiffre les fichiers physiques (.mdf/.ldf/.bak), pas l'accès applicatif. Tant que la base reste sur l'instance où le certificat existe, tout fonctionne normalement.
+L'utilité réelle : si quelqu'un récupère les fichiers (vol physique, sauvegarde volée, restauration ailleurs) sans le certificat, les données sont illisibles.
+Corollaire critique démontré : si le certificat est perdu/supprimé même sur l'instance d'origine, personne — pas même un admin SQL — ne peut plus rechiffrer ni restaurer. D'où l'obligation absolue de sauvegarder le certificat (étape 5) dès l'activation de TDE.
+
+*/
+
+-- Pré-requis : créer le dossier D:\Demo sur la machine avant d'exécuter ce script
+
+-- 1. Base de test
+CREATE DATABASE DemoTDE;
+GO
+
+-- 2. DMK + certificat serveur (dans master)
+USE master;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.symmetric_keys WHERE name = '##MS_DatabaseMasterKey##')
+    CREATE MASTER KEY ENCRYPTION BY PASSWORD = 'Dem0_TDE_2026!Complex';
+GO
+CREATE CERTIFICATE CertTDE_Demo
+    WITH SUBJECT = 'Certificat TDE - Demo formation';
+GO
+
+-- 3. Activer TDE
+USE DemoTDE;
+GO
+CREATE DATABASE ENCRYPTION KEY
+    WITH ALGORITHM = AES_256
+    ENCRYPTION BY SERVER CERTIFICATE CertTDE_Demo;
+GO
+ALTER DATABASE DemoTDE SET ENCRYPTION ON;
+GO
+
+-- 4. Vérifier (attendu : encryption_state = 3)
+SELECT db_name(database_id) AS base, encryption_state
+FROM sys.dm_database_encryption_keys;
+GO
+
+-- 5. Sauvegarder le certificat (dans master)
+USE master;
+GO
+BACKUP CERTIFICATE CertTDE_Demo
+    TO FILE = 'D:\Demo\CertTDE_Demo.cer'
+    WITH PRIVATE KEY (
+        FILE = 'D:\Demo\CertTDE_Demo.pvk',
+        ENCRYPTION BY PASSWORD = 'Backup_Pwd_2026!Secure'
+    );
+GO
+
+-- 6. Protection native : suppression bloquée (attendu : échec)
+DROP CERTIFICATE CertTDE_Demo;
+GO
+
+-- 7. Simuler la perte du certificat
+USE DemoTDE;
+GO
+ALTER DATABASE DemoTDE SET ENCRYPTION OFF;
+GO
+-- Attendre encryption_state = 1 avant de continuer :
+SELECT encryption_state FROM sys.dm_database_encryption_keys WHERE database_id = DB_ID('DemoTDE');
+GO
+DROP DATABASE ENCRYPTION KEY;
+GO
+USE master;
+GO
+DROP CERTIFICATE CertTDE_Demo;
+GO
+
+-- 8. Point final : rechiffrer sans le certificat (attendu : échec)
+USE DemoTDE;
+GO
+CREATE DATABASE ENCRYPTION KEY
+    WITH ALGORITHM = AES_256
+    ENCRYPTION BY SERVER CERTIFICATE CertTDE_Demo;
+GO
+
+-- 9. Nettoyage
+USE master;
+GO
+ALTER DATABASE DemoTDE SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+DROP DATABASE DemoTDE;
+GO
+
+/*Nettoyage de demo*/
+USE master;
+GO
+ALTER DATABASE DemoTDE SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+DROP DATABASE DemoTDE;
+GO
+--Puis supprimer manuellement les fichiers dans D:\Demo.
+

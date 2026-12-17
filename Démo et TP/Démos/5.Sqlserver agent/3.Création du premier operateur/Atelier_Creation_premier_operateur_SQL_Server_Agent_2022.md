@@ -78,6 +78,7 @@ GO
 
 -- Exécute la procédure système ou applicative nécessaire à cette étape.
 EXEC dbo.sp_notify_operator
+    
     @name = N'OP - Administration SQL',
     @subject = N'Test opérateur SQL Server Agent',
     @body = N'Notification de test envoyée par SQL Server Agent sur l''instance FIRST.';
